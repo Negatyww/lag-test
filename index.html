@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lag Test &amp; Benchmark — Dashboard Wydajności</title>
+  <!-- Ładowanie Tailwind CSS z CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Czcionka Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    // Konfiguracja motywów i czcionek dla Tailwind CSS
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            surface: {
+              950: '#070b14',
+              900: '#0d1322',
+              850: '#131c31',
+              800: '#1a2540',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Bazowe style i niestandardowe suwaki / animacje */
+    body {
+      background-color: #070b14;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Estetyczny suwak */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 9999px;
+      background: #1e293b;
+      border: 1px solid rgba(148, 163, 184, 0.15);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #070b14;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #7dd3fc;
+    }
+
+    /* Delikatny efekt pulsu dla aktywnego statusu */
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .animate-pulse-dot {
+      animation: pulse-dot 1.4s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-surface-950 text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Główny kontener aplikacji -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- Nagłówek dashboardu -->
+    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-surface-900/90 border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-xl">
+      <div class="space-y-1.5">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20">
+          <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse-dot"></span>
+          MONITOR WYDAJNOŚCI PRZEGLĄDARKI
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+          Lag Test &amp; Benchmark <span class="text-sky-400">Studio</span>
+        </h1>
+        <p class="text-sm text-slate-400 max-w-2xl">
+          Interaktywny test płynności animacji (FPS), obciążenia CPU/JS, renderowania GPU oraz opóźnień wątku głównego (Main Thread Jank).
+        </p>
+      </div>
+
+      <!-- Informacje środowiskowe -->
+      <div class="flex flex-wrap items-center gap-2.5 text-xs font-mono text-slate-300">
+        <div class="px-3 py-2 rounded-xl bg-surface-850 border border-slate-800">
+          <span class="text-slate-500">Wątki logiczne:</span>
+          <span id="env-cores" class="text-sky-400 font-semibold ml-1">?</span>
+        </div>
+        <div class="px-3 py-2 rounded-xl bg-surface-850 border border-slate-800">
+          <span class="text-slate-500">Stan testów:</span>
+          <span id="global-status-badge" class="text-emerald-400 font-semibold ml-1">GOTOWY</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Ostrzeżenie o ekstremalnym obciążeniu -->
+    <div role="alert" class="flex items-start sm:items-center gap-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 px-4 sm:px-5 py-3.5 text-amber-200">
+      <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5 sm:mt-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+      </svg>
+      <p class="text-xs sm:text-sm leading-relaxed">
+        <strong class="font-semibold text-amber-300">Uwaga:</strong> Tryb <em>Ekstremalne</em>, wysoka liczba cząsteczek GPU lub długie pętle CPU mogą chwilowo przyciąć kartę przeglądarki albo zablokować interfejs na kilkaset milisekund. W razie potrzeby użyj przycisku <strong>STOP WSZYSTKO</strong>.
+      </p>
+    </div>
+
+    <!-- Panel szybkiego sterowania i presetów -->
+    <section aria-label="Szybkie sterowanie" class="bg-surface-900/90 border border-slate-800/80 rounded-2xl p-4 sm:p-5 shadow-lg">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+        <!-- Presety obciążenia -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Presety:</span>
+          <button id="preset-light" type="button" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition active:scale-95">
+            Lekkie
+          </button>
+          <button id="preset-medium" type="button" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 transition active:scale-95">
+            Średnie
+          </button>
+          <button id="preset-extreme" type="button" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition active:scale-95 shadow-sm shadow-rose-950/50">
+            Ekstremalne
+          </button>
+        </div>
+
+        <!-- Główne przyciski akcji -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button id="btn-toggle-all" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 transition shadow-lg shadow-sky-500/20 active:scale-95">
+            Start obciążenia
+          </button>
+          <button id="btn-stop-all" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 transition active:scale-95">
+            Stop wszystko
+          </button>
+          <button id="btn-reset-stats" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-surface-850 hover:bg-surface-800 text-slate-200 border border-slate-700 transition active:scale-95">
+            Reset statystyk
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sekcja 1: Licznik FPS na żywo + wykres historii -->
+    <section aria-label="Licznik FPS i czas klatki" class="bg-surface-900/90 border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <span>Płynność animacji (FPS) &amp; Frame Time</span>
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400">
+            Pomiar oparty na <code class="text-sky-300 bg-surface-850 px-1.5 py-0.5 rounded">requestAnimationFrame</code>. Im niższy czas klatki (ms), tym wyższa płynność.
+          </p>
+        </div>
+
+        <!-- Kafelki metryk FPS -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
+          <div class="bg-surface-850 border border-slate-800 rounded-xl px-3.5 py-2.5">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Aktualny FPS</div>
+            <div id="fps-current" class="text-2xl font-extrabold font-mono tabular-nums text-emerald-400">--</div>
+          </div>
+          <div class="bg-surface-850 border border-slate-800 rounded-xl px-3.5 py-2.5">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Frame Time</div>
+            <div id="frametime-current" class="text-2xl font-extrabold font-mono tabular-nums text-sky-400">-- <span class="text-xs font-normal text-slate-400">ms</span></div>
+          </div>
+          <div class="bg-surface-850 border border-slate-800 rounded-xl px-3.5 py-2.5">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Średni FPS</div>
+            <div id="fps-avg" class="text-xl font-bold font-mono tabular-nums text-slate-200">--</div>
+          </div>
+          <div class="bg-surface-850 border border-slate-800 rounded-xl px-3.5 py-2.5">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Min FPS</div>
+            <div id="fps-min" class="text-xl font-bold font-mono tabular-nums text-rose-400">--</div>
+          </div>
+          <div class="bg-surface-850 border border-slate-800 rounded-xl px-3.5 py-2.5 col-span-2 sm:col-span-1">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Max FPS</div>
+            <div id="fps-max" class="text-xl font-bold font-mono tabular-nums text-indigo-300">--</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wykres historyczny FPS i Frame Time -->
+      <div class="relative w-full h-52 sm:h-60 rounded-xl bg-surface-950 border border-slate-800/90 overflow-hidden">
+        <canvas id="fps-chart-canvas" class="w-full h-full block"></canvas>
+        <div class="absolute top-3 left-3 flex flex-wrap items-center gap-3 text-[11px] font-mono bg-surface-900/85 backdrop-blur px-2.5 py-1 rounded-lg border border-slate-800">
+          <span class="inline-flex items-center gap-1.5 text-emerald-400">
+            <span class="w-2.5 h-0.5 bg-emerald-400 inline-block"></span> FPS
+          </span>
+          <span class="inline-flex items-center gap-1.5 text-amber-400">
+            <span class="w-2.5 h-0.5 bg-amber-400 inline-block"></span> Frame Time (ms)
+          </span>
+          <span class="text-slate-500">Linia 16.7ms = 60 FPS</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Siatka testów: CPU/JS oraz GPU/Rendering -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+      <!-- Sekcja 2: Test obciążeniowy CPU / JS -->
+      <section aria-label="Test obciążeniowy CPU i JS" class="bg-surface-900/90 border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between space-y-5">
+        <div class="space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-violet-400">Moduł CPU / JavaScript</span>
+              <h2 class="text-lg font-bold text-white mt-0.5">Obliczenia CPU &amp; Sortowanie</h2>
+              <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                Wykonuje ciężkie operacje na głównym wątku: wyszukiwanie liczb pierwszych oraz sortowanie dużych tablic.
+              </p>
+            </div>
+            <span id="cpu-badge" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-slate-800 text-slate-400 shrink-0">
+              BEZCZYNNY
+            </span>
+          </div>
+
+          <!-- Wybór typu zadania CPU -->
+          <div>
+            <label for="cpu-mode" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+              Rodzaj algorytmu
+            </label>
+            <select id="cpu-mode" class="w-full rounded-xl bg-surface-850 border border-slate-700 text-slate-100 text-sm px-3.5 py-2.5 focus:outline-none focus:border-sky-400">
+              <option value="primes">Liczby pierwsze (test dzielników / sito)</option>
+              <option value="sort">Sortowanie dużych tablic liczbowych</option>
+              <option value="mixed">Mieszany (liczby pierwsze + sortowanie + matematyka)</option>
+            </select>
+          </div>
+
+          <!-- Intensywność -->
+          <div class="space-y-2">
+            <div class="flex justify-between text-xs sm:text-sm">
+              <label for="cpu-intensity" class="font-medium text-slate-300">Intensywność partii (koszt pętli)</label>
+              <span id="cpu-intensity-label" class="font-mono font-semibold text-violet-300 tabular-nums">5</span>
+            </div>
+            <input id="cpu-intensity" type="range" min="1" max="10" step="1" value="5" class="w-full" />
+            <div class="flex justify-between text-[11px] text-slate-500 font-mono">
+              <span>1 (Lekka)</span>
+              <span>5 (Średnia)</span>
+              <span>10 (Ekstremalna)</span>
+            </div>
+          </div>
+
+          <!-- Czas trwania / tryb pracy -->
+          <div class="space-y-2">
+            <div class="flex justify-between text-xs sm:text-sm">
+              <label for="cpu-duration" class="font-medium text-slate-300">Czas trwania serii (0 = ciągły do Stop)</label>
+              <span id="cpu-duration-label" class="font-mono font-semibold text-sky-300 tabular-nums">5 s</span>
+            </div>
+            <input id="cpu-duration" type="range" min="0" max="30" step="1" value="5" class="w-full" />
+            <div class="flex justify-between text-[11px] text-slate-500 font-mono">
+              <span>0 s (Ciągły)</span>
+              <span>15 s</span>
+              <span>30 s</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wyniki i przyciski CPU -->
+        <div class="space-y-4 pt-2 border-t border-slate-800/80">
+          <div class="grid grid-cols-3 gap-2.5 text-center">
+            <div class="bg-surface-850 rounded-xl p-2.5 border border-slate-800">
+              <div class="text-[11px] text-slate-400">Czas partii</div>
+              <div id="cpu-last-ms" class="text-sm sm:text-base font-bold font-mono tabular-nums text-violet-300">-- ms</div>
+            </div>
+            <div class="bg-surface-850 rounded-xl p-2.5 border border-slate-800">
+              <div class="text-[11px] text-slate-400">Wykonane cykle</div>
+              <div id="cpu-cycles" class="text-sm sm:text-base font-bold font-mono tabular-nums text-slate-200">0</div>
+            </div>
+            <div class="bg-surface-850 rounded-xl p-2.5 border border-slate-800">
+              <div class="text-[11px] text-slate-400">Ostatni wynik</div>
+              <div id="cpu-result-metric" class="text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-300">--</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2.5">
+            <button id="btn-cpu-burst" type="button" class="flex-1 min-w-[140px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-violet-500 hover:bg-violet-400 text-slate-950 transition active:scale-95">
+              Uruchom pojedynczy strzał
+            </button>
+            <button id="btn-cpu-toggle" type="button" class="flex-1 min-w-[140px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-surface-850 hover:bg-surface-800 text-violet-300 border border-violet-500/40 transition active:scale-95">
+              Start pętli CPU
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sekcja 3: Test obciążeniowy GPU / Rendering -->
+      <section aria-label="Test obciążeniowy GPU i renderowania" class="bg-surface-900/90 border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between space-y-5">
+        <div class="space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Moduł GPU / Rendering</span>
+              <h2 class="text-lg font-bold text-white mt-0.5">Animowane cząsteczki &amp; cienie</h2>
+              <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                Renderuje setki lub dziesiątki tysięcy obiektów z rotacją, kolizjami krawędzi i efektami świetlnymi.
+              </p>
+            </div>
+            <span id="gpu-count-badge" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shrink-0 tabular-nums">
+              500 ob.
+            </span>
+          </div>
+
+          <!-- Szybkie przyciski liczby obiektów -->
+          <div>
+            <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+              <span class="font-semibold uppercase tracking-wider">Liczba obiektów</span>
+              <span id="gpu-slider-value" class="font-mono text-cyan-300 font-semibold tabular-nums">500</span>
+            </div>
+            <input id="gpu-count-slider" type="range" min="0" max="25000" step="100" value="500" class="w-full mb-3" />
+
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-gpu-preset="100" class="gpu-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-surface-850 hover:bg-surface-800 text-slate-300 border border-slate-700 transition">100</button>
+              <button type="button" data-gpu-preset="500" class="gpu-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-surface-850 hover:bg-surface-800 text-slate-300 border border-slate-700 transition">500</button>
+              <button type="button" data-gpu-preset="2000" class="gpu-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-surface-850 hover:bg-surface-800 text-slate-300 border border-slate-700 transition">2 000</button>
+              <button type="button" data-gpu-preset="10000" class="gpu-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-surface-850 hover:bg-surface-800 text-slate-300 border border-slate-700 transition">10 000</button>
+              <button id="btn-gpu-max" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 transition">
+                Max / Stress (25 000+)
+              </button>
+            </div>
+          </div>
+
+          <!-- Opcje renderowania -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-300 cursor-pointer select-none">
+              <input id="gpu-shadows-toggle" type="checkbox" checked class="w-4 h-4 rounded accent-cyan-400" />
+              <span>Cienie / poświata (kosztowniejsze GPU)</span>
+            </label>
+
+            <button id="btn-gpu-toggle" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition active:scale-95">
+              Start GPU
+            </button>
+          </div>
+        </div>
+
+        <!-- Podgląd Canvas GPU -->
+        <div class="relative w-full h-48 sm:h-52 rounded-xl bg-surface-950 border border-slate-800 overflow-hidden">
+          <canvas id="gpu-stress-canvas" class="w-full h-full block"></canvas>
+          <div id="gpu-overlay-idle" class="absolute inset-0 flex flex-col items-center justify-center bg-surface-950/75 text-center p-4">
+            <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">Renderowanie GPU wstrzymane</span>
+            <span class="text-xs text-slate-400 mt-1">Kliknij „Start GPU” lub wybierz preset liczby obiektów</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Sekcja 4: Test responsywności UI / Input Lag (Main Thread Jank) -->
+    <section aria-label="Test responsywności interfejsu i opóźnień wejścia" class="bg-surface-900/90 border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Moduł Responsywności UI / Input Lag</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">Test opóźnienia reakcji głównego wątku (Main Thread Jank)</h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">
+            Sprawdza, jak szybko przeglądarka reaguje na kliknięcie i wpisanie tekstu w trakcie obciążenia CPU/GPU. Mierzy też automatyczne „zacięcia” (long tasks / frame drops).
+          </p>
+        </div>
+
+        <!-- Statystyki opóźnień -->
+        <div class="grid grid-cols-3 gap-2.5 shrink-0">
+          <div class="bg-surface-850 border border-slate-800 rounded-xl px-3 py-2 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Opóźnienie UI</div>
+            <div id="input-lag-latest" class="text-lg font-bold font-mono tabular-nums text-amber-300">-- ms</div>
+          </div>
+          <div class="bg-surface-850 border border-slate-800 rounded-xl px-3 py-2 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Największy lag</div>
+            <div id="input-lag-max" class="text-lg font-bold font-mono tabular-nums text-rose-400">-- ms</div>
+          </div>
+          <div class="bg-surface-850 border border-slate-800 rounded-xl px-3 py-2 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Zacięcia (&gt;50ms)</div>
+            <div id="jank-count" class="text-lg font-bold font-mono tabular-nums text-sky-400">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interaktywne stanowisko testowe -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Przycisk pomiaru czasu reakcji -->
+        <div class="bg-surface-850/90 border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-3">
+          <div>
+            <div class="text-sm font-semibold text-white">Test kliknięcia i odmalowania klatki</div>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Kliknij przycisk poniżej — mierzymy czas od zdarzenia wejścia do faktycznego odmalowania reakcji przez przeglądarkę.
+            </p>
+          </div>
+          <button id="btn-latency-probe" type="button" class="w-full py-3 px-4 rounded-xl text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition active:scale-[0.98] shadow-md shadow-amber-500/15">
+            KLIKNIJ, ABY ZMIERZYĆ OPÓŹNIENIE
+          </button>
+          <div id="latency-probe-feedback" class="text-xs font-mono text-slate-300 bg-surface-950/80 border border-slate-800/80 rounded-lg px-3 py-2">
+            Oczekiwanie na kliknięcie...
+          </div>
+        </div>
+
+        <!-- Pole testowe wpisywania tekstu -->
+        <div class="bg-surface-850/90 border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-3">
+          <div>
+            <label for="typing-lag-input" class="block text-sm font-semibold text-white">
+              Test płynności wpisywania tekstu
+            </label>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Zacznij pisać w polu poniżej podczas włączonego testu CPU lub GPU, aby ocenić responsywność klawiatury.
+            </p>
+          </div>
+          <input id="typing-lag-input" type="text" placeholder="Wpisz tutaj dowolny tekst podczas obciążenia..." class="w-full rounded-xl bg-surface-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500" />
+          <div id="typing-lag-feedback" class="text-xs font-mono text-slate-300 bg-surface-950/80 border border-slate-800/80 rounded-lg px-3 py-2">
+            Ostatni odstęp między znakami: -- ms
+          </div>
+        </div>
+      </div>
+
+      <!-- Dziennik zdarzeń opóźnień -->
+      <div class="bg-surface-950 border border-slate-800/90 rounded-xl p-3.5">
+        <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+          <span class="font-semibold uppercase tracking-wider">Dziennik opóźnień i zacięć (ostatnie zdarzenia)</span>
+          <span class="font-mono text-[11px] text-slate-500">Próg zacięcia: &gt; 50 ms</span>
+        </div>
+        <ul id="lag-log-list" class="space-y-1.5 max-h-36 overflow-y-auto text-xs font-mono text-slate-300 pr-1">
+          <li class="text-slate-500">Brak zarejestrowanych zdarzeń opóźnienia.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Stopka -->
+    <footer class="text-center text-xs text-slate-500 pb-4">
+      Lag Test &amp; Benchmark Studio • Pomiar lokalny w przeglądarce użytkownika (HTML5 Canvas + requestAnimationFrame)
+    </footer>
+  </div>
+
+  <script>
+    /**
+     * Główny skrypt zarządzający:
+     * 1. Pętlą rAF, licznikiem FPS, statystykami Min/Avg/Max i wykresem historycznym.
+     * 2. Obciążeniem CPU / JS (liczby pierwsze, sortowanie, tryb mieszany, tryb jednorazowy i ciągły).
+     * 3. Obciążeniem GPU / Rendering (cząsteczki na Canvas, presety, tryb Max/Stress, opcja cieni).
+     * 4. Testem Input Lag / Main Thread Jank (opóźnienie kliknięcia, wpisywania, detekcja zacięć > 50ms).
+     * 5. Presetami (Lekkie, Średnie, Ekstremalne) oraz przyciskami Start/Stop/Reset.
+     */
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. REFERENCJE DO ELEMENTÓW DOM I STAN APLIKACJI
+      // =========================================================================
+      const dom = {
+        envCores: document.getElementById('env-cores'),
+        globalStatusBadge: document.getElementById('global-status-badge'),
+
+        // Przyciski sterowania globalnego
+        presetLight: document.getElementById('preset-light'),
+        presetMedium: document.getElementById('preset-medium'),
+        presetExtreme: document.getElementById('preset-extreme'),
+        btnToggleAll: document.getElementById('btn-toggle-all'),
+        btnStopAll: document.getElementById('btn-stop-all'),
+        btnResetStats: document.getElementById('btn-reset-stats'),
+
+        // Liczniki FPS i wykres
+        fpsCurrent: document.getElementById('fps-current'),
+        frametimeCurrent: document.getElementById('frametime-current'),
+        fpsAvg: document.getElementById('fps-avg'),
+        fpsMin: document.getElementById('fps-min'),
+        fpsMax: document.getElementById('fps-max'),
+        fpsChartCanvas: document.getElementById('fps-chart-canvas'),
+
+        // CPU / JS
+        cpuBadge: document.getElementById('cpu-badge'),
+        cpuMode: document.getElementById('cpu-mode'),
+        cpuIntensity: document.getElementById('cpu-intensity'),
+        cpuIntensityLabel: document.getElementById('cpu-intensity-label'),
+        cpuDuration: document.getElementById('cpu-duration'),
+        cpuDurationLabel: document.getElementById('cpu-duration-label'),
+        cpuLastMs: document.getElementById('cpu-last-ms'),
+        cpuCycles: document.getElementById('cpu-cycles'),
+        cpuResultMetric: document.getElementById('cpu-result-metric'),
+        btnCpuBurst: document.getElementById('btn-cpu-burst'),
+        btnCpuToggle: document.getElementById('btn-cpu-toggle'),
+
+        // GPU / Rendering
+        gpuCountBadge: document.getElementById('gpu-count-badge'),
+        gpuSliderValue: document.getElementById('gpu-slider-value'),
+        gpuCountSlider: document.getElementById('gpu-count-slider'),
+        gpuPresetBtns: document.querySelectorAll('.gpu-preset-btn'),
+        btnGpuMax: document.getElementById('btn-gpu-max'),
+        gpuShadowsToggle: document.getElementById('gpu-shadows-toggle'),
+        btnGpuToggle: document.getElementById('btn-gpu-toggle'),
+        gpuStressCanvas: document.getElementById('gpu-stress-canvas'),
+        gpuOverlayIdle: document.getElementById('gpu-overlay-idle'),
+
+        // Input Lag / Responsywność
+        inputLagLatest: document.getElementById('input-lag-latest'),
+        inputLagMax: document.getElementById('input-lag-max'),
+        jankCount: document.getElementById('jank-count'),
+        btnLatencyProbe: document.getElementById('btn-latency-probe'),
+        latencyProbeFeedback: document.getElementById('latency-probe-feedback'),
+        typingLagInput: document.getElementById('typing-lag-input'),
+        typingLagFeedback: document.getElementById('typing-lag-feedback'),
+        lagLogList: document.getElementById('lag-log-list'),
+      };
+
+      // Wyświetlenie liczby wątków logicznych jeśli dostępna
+      dom.envCores.textContent = navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} rdzeni/wątków` : 'nieznana';
+
+      const state = {
+        // Statystyki FPS
+        fpsSamples: [],
+        frameTimeSamples: [],
+        maxHistoryPoints: 140,
+        minFps: Infinity,
+        maxFps: 0,
+        sumFps: 0,
+        countFps: 0,
+        lastRafTime: performance.now(),
+        fpsAccumTime: 0,
+        fpsAccumFrames: 0,
+        currentFps: 0,
+        currentFrameTime: 0,
+
+        // Stan CPU
+        cpuContinuousRunning: false,
+        cpuEndTime: 0,
+        cpuCycles: 0,
+        cpuLastTimerId: null,
+
+        // Stan GPU
+        gpuRunning: false,
+        gpuTargetCount: 500,
+        gpuMaxStressMode: false,
+        particles: [],
+
+        // Stan Input Lag / Jank
+        latestLagMs: null,
+        maxLagMs: 0,
+        jankEvents: 0,
+        lastKeyTime: null,
+        logEntries: [],
+      };
+
+      // =========================================================================
+      // 2. FUNKCJE POMOCNICZE I LOGOWANIE ZDARZEŃ
+      // =========================================================================
+      function formatNumber(num) {
+        return Math.round(num).toLocaleString('pl-PL');
+      }
+
+      function addLagLog(message, severity = 'info') {
+        const now = new Date();
+        const timeStr = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
+        state.logEntries.unshift({ timeStr, message, severity });
+        if (state.logEntries.length > 35) {
+          state.logEntries.pop();
+        }
+        renderLagLog();
+      }
+
+      function renderLagLog() {
+        if (state.logEntries.length === 0) {
+          dom.lagLogList.innerHTML = '<li class="text-slate-500">Brak zarejestrowanych zdarzeń opóźnienia.</li>';
+          return;
+        }
+
+        dom.lagLogList.innerHTML = state.logEntries.map((entry) => {
+          let colorClass = 'text-slate-300';
+          if (entry.severity === 'warn') colorClass = 'text-amber-300';
+          if (entry.severity === 'crit') colorClass = 'text-rose-400 font-semibold';
+          if (entry.severity === 'good') colorClass = 'text-emerald-400';
+
+          return `<li class="flex items-baseline gap-2 border-b border-slate-800/50 pb-1 last:border-b-0">
+            <span class="text-slate-500 shrink-0">[${entry.timeStr}]</span>
+            <span class="${colorClass}">${entry.message}</span>
+          </li>`;
+        }).join('');
+      }
+
+      function recordLagMeasurement(lagMs, sourceLabel) {
+        const rounded = Math.max(0, Math.round(lagMs * 10) / 10);
+        state.latestLagMs = rounded;
+        if (rounded > state.maxLagMs) {
+          state.maxLagMs = rounded;
+        }
+
+        dom.inputLagLatest.textContent = `${rounded} ms`;
+        dom.inputLagMax.textContent = `${state.maxLagMs} ms`;
+
+        if (rounded > 50) {
+          state.jankEvents += 1;
+          dom.jankCount.textContent = String(state.jankEvents);
+          addLagLog(`${sourceLabel}: wykryto opóźnienie ${rounded} ms (zacięcie wątku głównego)`, rounded > 150 ? 'crit' : 'warn');
+        } else {
+          addLagLog(`${sourceLabel}: reakcja w ${rounded} ms (płynnie)`, 'good');
+        }
+      }
+
+      function updateGlobalStatus() {
+        const anyActive = state.cpuContinuousRunning || state.gpuRunning;
+        if (anyActive) {
+          dom.globalStatusBadge.textContent = 'OBCIĄŻENIE AKTYWNE';
+          dom.globalStatusBadge.className = 'text-amber-400 font-semibold ml-1';
+          dom.btnToggleAll.textContent = 'Wstrzymaj obciążenie';
+          dom.btnToggleAll.className = 'px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition shadow-lg shadow-amber-500/20 active:scale-95';
+        } else {
+          dom.globalStatusBadge.textContent = 'GOTOWY';
+          dom.globalStatusBadge.className = 'text-emerald-400 font-semibold ml-1';
+          dom.btnToggleAll.textContent = 'Start obciążenia';
+          dom.btnToggleAll.className = 'px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 transition shadow-lg shadow-sky-500/20 active:scale-95';
+        }
+      }
+
+      // =========================================================================
+      // 3. LICZNIK FPS, STATYSTYKI I WYKRES HISTORYCZNY (CANVAS)
+      // =========================================================================
+      const fpsCtx = dom.fpsChartCanvas.getContext('2d');
+
+      function resizeCanvasToDisplaySize(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const targetWidth = Math.max(1, Math.round(rect.width * dpr));
+        const targetHeight = Math.max(1, Math.round(rect.height * dpr));
+
+        if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+          canvas.width = targetWidth;
+          canvas.height = targetHeight;
+          return true;
+        }
+        return false;
+      }
+
+      function updateFpsMetrics(fps, frameTimeMs) {
+        state.currentFps = fps;
+        state.currentFrameTime = frameTimeMs;
+
+        state.sumFps += fps;
+        state.countFps += 1;
+        if (fps < state.minFps) state.minFps = fps;
+        if (fps > state.maxFps) state.maxFps = fps;
+
+        state.fpsSamples.push(fps);
+        state.frameTimeSamples.push(frameTimeMs);
+
+        if (state.fpsSamples.length > state.maxHistoryPoints) {
+          state.fpsSamples.shift();
+          state.frameTimeSamples.shift();
+        }
+
+        // Kolorowanie aktualnego FPS zależnie od płynności
+        let fpsColorClass = 'text-emerald-400';
+        if (fps < 30) fpsColorClass = 'text-rose-400';
+        else if (fps < 55) fpsColorClass = 'text-amber-400';
+
+        dom.fpsCurrent.className = `text-2xl font-extrabold font-mono tabular-nums ${fpsColorClass}`;
+        dom.fpsCurrent.textContent = String(Math.round(fps));
+        dom.frametimeCurrent.innerHTML = `${frameTimeMs.toFixed(1)} <span class="text-xs font-normal text-slate-400">ms</span>`;
+
+        const avgFps = state.sumFps / state.countFps;
+        dom.fpsAvg.textContent = String(Math.round(avgFps));
+        dom.fpsMin.textContent = state.minFps === Infinity ? '--' : String(Math.round(state.minFps));
+        dom.fpsMax.textContent = state.maxFps === 0 ? '--' : String(Math.round(state.maxFps));
+      }
+
+      function drawFpsChart() {
+        resizeCanvasToDisplaySize(dom.fpsChartCanvas);
+        const ctx = fpsCtx;
+        const w = dom.fpsChartCanvas.width;
+        const h = dom.fpsChartCanvas.height;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Siatka pozioma
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+        ctx.lineWidth = 1;
+        const gridLines = 4;
+        for (let i = 1; i < gridLines; i++) {
+          const y = (h / gridLines) * i;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+
+        // Linia referencyjna ~16.7 ms (odpowiednik 60 FPS) na skali 0-100 ms
+        const maxFrameTimeScale = 100;
+        const y60 = h - Math.min(1, 16.67 / maxFrameTimeScale) * h;
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+        ctx.beginPath();
+        ctx.moveTo(0, y60);
+        ctx.lineTo(w, y60);
+        ctx.stroke();
+        ctx.restore();
+
+        const len = state.fpsSamples.length;
+        if (len < 2) return;
+
+        const maxFpsScale = Math.max(144, state.maxFps * 1.15);
+        const stepX = w / (state.maxHistoryPoints - 1);
+        const startXOffset = w - (len - 1) * stepX;
+
+        // Krzywa FPS (kolor zielony/szmaragdowy)
+        ctx.beginPath();
+        for (let i = 0; i < len; i++) {
+          const x = startXOffset + i * stepX;
+          const norm = Math.max(0, Math.min(1, state.fpsSamples[i] / maxFpsScale));
+          const y = h - norm * (h * 0.88) - h * 0.06;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Krzywa Frame Time w ms (kolor bursztynowy)
+        ctx.beginPath();
+        for (let i = 0; i < len; i++) {
+          const x = startXOffset + i * stepX;
+          const norm = Math.max(0, Math.min(1, state.frameTimeSamples[i] / maxFrameTimeScale));
+          const y = h - norm * (h * 0.88) - h * 0.06;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+
+      // =========================================================================
+      // 4. TEST OBCIĄŻENIOWY CPU / JAVASCRIPT
+      // =========================================================================
+      function isPrime(n) {
+        if (n < 2) return false;
+        if (n === 2) return true;
+        if (n % 2 === 0) return false;
+        const limit = Math.floor(Math.sqrt(n));
+        for (let i = 3; i <= limit; i += 2) {
+          if (n % i === 0) return false;
+        }
+        return true;
+      }
+
+      function countPrimesInRange(startNum, count) {
+        let found = 0;
+        let current = startNum;
+        for (let i = 0; i < count; i++) {
+          if (isPrime(current)) found++;
+          current += 1;
+        }
+        return found;
+      }
+
+      function runSortBenchmark(arraySize, passes) {
+        let totalSorted = 0;
+        for (let p = 0; p < passes; p++) {
+          const arr = new Array(arraySize);
+          for (let i = 0; i < arraySize; i++) {
+            // Celowo mieszany porządek liczb
+            arr[i] = Math.sin(i * 12.9898 + p * 78.233) * 43758.5453 % 1;
+          }
+          arr.sort((a, b) => a - b);
+          totalSorted += arr.length;
+        }
+        return totalSorted;
+      }
+
+      function executeCpuWorkload() {
+        const intensity = Number(dom.cpuIntensity.value); // 1..10
+        const mode = dom.cpuMode.value;
+        const t0 = performance.now();
+
+        let metricText = '--';
+
+        try {
+          if (mode === 'primes') {
+            const rangeCount = intensity * 14000;
+            const primesFound = countPrimesInRange(10000000 + (state.cpuCycles % 50) * 1337, rangeCount);
+            metricText = `${formatNumber(primesFound)} liczb 1-szych`;
+          } else if (mode === 'sort') {
+            const size = 18000 + intensity * 14000;
+            const passes = Math.max(1, Math.ceil(intensity / 3));
+            const sortedCount = runSortBenchmark(size, passes);
+            metricText = `${formatNumber(sortedCount)} el.`;
+          } else {
+            // Tryb mieszany
+            const primesFound = countPrimesInRange(5000000 + (state.cpuCycles % 25) * 977, intensity * 8500);
+            const sortedCount = runSortBenchmark(12000 + intensity * 9000, 1);
+            metricText = `${primesFound}p / ${formatNumber(sortedCount)}s`;
+          }
+        } catch (err) {
+          metricText = 'Błąd';
+          addLagLog(`Błąd testu CPU: ${err.message}`, 'crit');
+        }
+
+        const elapsed = performance.now() - t0;
+        state.cpuCycles += 1;
+
+        dom.cpuLastMs.textContent = `${elapsed.toFixed(1)} ms`;
+        dom.cpuCycles.textContent = formatNumber(state.cpuCycles);
+        dom.cpuResultMetric.textContent = metricText;
+
+        // Jeśli pojedyncza operacja zablokowała wątek na ponad 60ms, odnotuj zacięcie
+        if (elapsed > 60) {
+          recordLagMeasurement(elapsed, `Zadanie CPU (${mode})`);
+        }
+      }
+
+      function updateCpuControlsLabel() {
+        const intensity = Number(dom.cpuIntensity.value);
+        const duration = Number(dom.cpuDuration.value);
+        dom.cpuIntensityLabel.textContent = `${intensity} / 10`;
+        dom.cpuDurationLabel.textContent = duration === 0 ? 'Ciągły (do Stop)' : `${duration} s`;
+      }
+
+      function startCpuContinuous() {
+        if (state.cpuContinuousRunning) return;
+        const durationSec = Number(dom.cpuDuration.value);
+        state.cpuContinuousRunning = true;
+        state.cpuEndTime = durationSec > 0 ? performance.now() + durationSec * 1000 : Infinity;
+
+        dom.cpuBadge.textContent = 'OBCIĄŻENIE CPU';
+        dom.cpuBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-violet-500/20 text-violet-300 border border-violet-500/40 shrink-0 animate-pulse';
+        dom.btnCpuToggle.textContent = 'Stop pętli CPU';
+        updateGlobalStatus();
+
+        const stepLoop = () => {
+          if (!state.cpuContinuousRunning) return;
+          if (performance.now() >= state.cpuEndTime) {
+            stopCpuContinuous(true);
+            return;
+          }
+
+          executeCpuWorkload();
+
+          // Krótka pauza w kolejce zdarzeń pozwala przeglądarce obsłużyć inne zdarzenia
+          // (przy najwyższej intensywności minimalny interwał)
+          const delayMs = Number(dom.cpuIntensity.value) >= 9 ? 4 : 16;
+          state.cpuLastTimerId = setTimeout(stepLoop, delayMs);
+        };
+
+        state.cpuLastTimerId = setTimeout(stepLoop, 0);
+      }
+
+      function stopCpuContinuous(finishedNaturally = false) {
+        state.cpuContinuousRunning = false;
+        if (state.cpuLastTimerId !== null) {
+          clearTimeout(state.cpuLastTimerId);
+          state.cpuLastTimerId = null;
+        }
+
+        dom.cpuBadge.textContent = 'BEZCZYNNY';
+        dom.cpuBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-slate-800 text-slate-400 shrink-0';
+        dom.btnCpuToggle.textContent = 'Start pętli CPU';
+        updateGlobalStatus();
+
+        if (finishedNaturally) {
+          addLagLog('Zakończono zaplanowany czas testu CPU.', 'info');
+        }
+      }
+
+      // =========================================================================
+      // 5. TEST OBCIĄŻENIOWY GPU / RENDERING (CANVAS)
+      // =========================================================================
+      const gpuCtx = dom.gpuStressCanvas.getContext('2d');
+      const particlePalette = ['#38bdf8', '#22d3ee', '#a78bfa', '#34d399', '#f472b6', '#fbbf24'];
+
+      function createParticle(width, height) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.2 + Math.random() * 4.2;
+        return {
+          x: Math.random() * width,
+          y: Math.random() * height,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 3 + Math.random() * 7,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.14,
+          color: particlePalette[Math.floor(Math.random() * particlePalette.length)],
+          isCircle: Math.random() > 0.45,
+        };
+      }
+
+      function syncParticlesCount() {
+        const w = Math.max(100, dom.gpuStressCanvas.width);
+        const h = Math.max(80, dom.gpuStressCanvas.height);
+        const target = state.gpuTargetCount;
+
+        while (state.particles.length < target) {
+          state.particles.push(createParticle(w, h));
+        }
+        if (state.particles.length > target) {
+          state.particles.length = target;
+        }
+
+        dom.gpuSliderValue.textContent = formatNumber(target);
+        dom.gpuCountBadge.textContent = state.gpuMaxStressMode
+          ? `${formatNumber(target)}+ STRESS`
+          : `${formatNumber(target)} ob.`;
+      }
+
+      function setGpuObjectCount(count, isMaxStress = false) {
+        state.gpuTargetCount = Math.max(0, count);
+        state.gpuMaxStressMode = isMaxStress;
+        dom.gpuCountSlider.value = String(Math.min(25000, state.gpuTargetCount));
+        syncParticlesCount();
+      }
+
+      function startGpuTest() {
+        if (state.gpuRunning) return;
+        state.gpuRunning = true;
+        dom.gpuOverlayIdle.classList.add('hidden');
+        dom.btnGpuToggle.textContent = 'Stop GPU';
+        dom.btnGpuToggle.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition active:scale-95';
+        resizeCanvasToDisplaySize(dom.gpuStressCanvas);
+        syncParticlesCount();
+        updateGlobalStatus();
+      }
+
+      function stopGpuTest() {
+        state.gpuRunning = false;
+        state.gpuMaxStressMode = false;
+        dom.gpuOverlayIdle.classList.remove('hidden');
+        dom.btnGpuToggle.textContent = 'Start GPU';
+        dom.btnGpuToggle.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition active:scale-95';
+        updateGlobalStatus();
+      }
+
+      function renderGpuFrame() {
+        if (!state.gpuRunning) return;
+
+        resizeCanvasToDisplaySize(dom.gpuStressCanvas);
+        const ctx = gpuCtx;
+        const w = dom.gpuStressCanvas.width;
+        const h = dom.gpuStressCanvas.height;
+
+        // Lekkie wygaszanie śladu dla efektu ruchu
+        ctx.fillStyle = 'rgba(7, 11, 20, 0.35)';
+        ctx.fillRect(0, 0, w, h);
+
+        const useShadows = dom.gpuShadowsToggle.checked;
+        const extraPasses = state.gpuMaxStressMode ? 2 : 1;
+
+        for (let pass = 0; pass < extraPasses; pass++) {
+          for (let i = 0; i < state.particles.length; i++) {
+            const p = state.particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rot += p.vRot;
+
+            if (p.x < 0) { p.x = 0; p.vx *= -1; }
+            else if (p.x > w) { p.x = w; p.vx *= -1; }
+
+            if (p.y < 0) { p.y = 0; p.vy *= -1; }
+            else if (p.y > h) { p.y = h; p.vy *= -1; }
+
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+
+            if (useShadows) {
+              ctx.shadowColor = p.color;
+              ctx.shadowBlur = 10;
+            }
+
+            if (p.isCircle) {
+              ctx.beginPath();
+              ctx.arc(0, 0, p.size * 0.55, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillRect(-p.size * 0.5, -p.size * 0.5, p.size, p.size);
+            }
+
+            ctx.restore();
+          }
+        }
+      }
+
+      // =========================================================================
+      // 6. TEST INPUT LAG / RESPONSIVENESS
+      // =========================================================================
+      dom.btnLatencyProbe.addEventListener('pointerdown', (e) => {
+        // Czas od zdarzenia wejścia (lub bieżący timestamp) do odmalowania w następnej klatce rAF
+        const eventTimestamp = e.timeStamp || performance.now();
+        const nowPerf = performance.now();
+        // Bezpieczne wyznaczenie opóźnienia niezależnie od epoki timeStamp
+        const baseline = eventTimestamp > 0 && eventTimestamp <= nowPerf + 50 ? eventTimestamp : nowPerf;
+
+        requestAnimationFrame(() => {
+          const paintedTime = performance.now();
+          const lag = Math.max(0.1, paintedTime - baseline);
+          recordLagMeasurement(lag, 'Kliknięcie przycisku UI');
+          dom.latencyProbeFeedback.textContent = `Ostatnie opóźnienie reakcji i odmalowania: ${lag.toFixed(1)} ms`;
+        });
+      });
+
+      dom.typingLagInput.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+        const now = performance.now();
+        if (state.lastKeyTime !== null) {
+          const delta = now - state.lastKeyTime;
+          dom.typingLagFeedback.textContent = `Odstęp między klawiszami: ${delta.toFixed(1)} ms (znak: "${e.key.length === 1 ? e.key : e.key}")`;
+          if (delta > 180) {
+            recordLagMeasurement(delta, `Wpisanie znaku "${e.key}"`);
+          }
+        } else {
+          dom.typingLagFeedback.textContent = `Zarejestrowano pierwszy klawisz ("${e.key}") — pisz dalej, aby mierzyć odstępy.`;
+        }
+        state.lastKeyTime = now;
+      });
+
+      // =========================================================================
+      // 7. PRESETY, PRZYCISKI STEROWANIA I RESET STATYSTYK
+      // =========================================================================
+      function applyPreset(level) {
+        if (level === 'light') {
+          dom.cpuIntensity.value = '2';
+          dom.cpuDuration.value = '5';
+          updateCpuControlsLabel();
+          setGpuObjectCount(250, false);
+          dom.gpuShadowsToggle.checked = false;
+          startGpuTest();
+          addLagLog('Zastosowano preset: LEKKIE obciążenie.', 'good');
+        } else if (level === 'medium') {
+          dom.cpuIntensity.value = '5';
+          dom.cpuDuration.value = '10';
+          updateCpuControlsLabel();
+          setGpuObjectCount(2500, false);
+          dom.gpuShadowsToggle.checked = true;
+          startGpuTest();
+          startCpuContinuous();
+          addLagLog('Zastosowano preset: ŚREDNIE obciążenie (CPU + GPU).', 'warn');
+        } else if (level === 'extreme') {
+          dom.cpuIntensity.value = '10';
+          dom.cpuDuration.value = '0';
+          updateCpuControlsLabel();
+          setGpuObjectCount(25000, true);
+          dom.gpuShadowsToggle.checked = true;
+          startGpuTest();
+          startCpuContinuous();
+          addLagLog('Zastosowano preset: EKSTREMALNE obciążenie! Możliwe chwilowe zacięcia.', 'crit');
+        }
+      }
+
+      function stopAllTests() {
+        stopCpuContinuous(false);
+        stopGpuTest();
+        addLagLog('Zatrzymano wszystkie aktywne testy obciążeniowe.', 'info');
+      }
+
+      function resetAllStatistics() {
+        state.fpsSamples = [];
+        state.frameTimeSamples = [];
+        state.minFps = Infinity;
+        state.maxFps = 0;
+        state.sumFps = 0;
+        state.countFps = 0;
+        state.cpuCycles = 0;
+        state.latestLagMs = null;
+        state.maxLagMs = 0;
+        state.jankEvents = 0;
+        state.lastKeyTime = null;
+        state.logEntries = [];
+
+        dom.fpsCurrent.textContent = '--';
+        dom.frametimeCurrent.innerHTML = '-- <span class="text-xs font-normal text-slate-400">ms</span>';
+        dom.fpsAvg.textContent = '--';
+        dom.fpsMin.textContent = '--';
+        dom.fpsMax.textContent = '--';
+
+        dom.cpuLastMs.textContent = '-- ms';
+        dom.cpuCycles.textContent = '0';
+        dom.cpuResultMetric.textContent = '--';
+
+        dom.inputLagLatest.textContent = '-- ms';
+        dom.inputLagMax.textContent = '-- ms';
+        dom.jankCount.textContent = '0';
+        dom.latencyProbeFeedback.textContent = 'Oczekiwanie na kliknięcie...';
+        dom.typingLagFeedback.textContent = 'Ostatni odstęp między znakami: -- ms';
+
+        drawFpsChart();
+        renderLagLog();
+        addLagLog('Zresetowano wszystkie statystyki wydajności.', 'info');
+      }
+
+      // Podpięcie zdarzeń UI
+      dom.presetLight.addEventListener('click', () => applyPreset('light'));
+      dom.presetMedium.addEventListener('click', () => applyPreset('medium'));
+      dom.presetExtreme.addEventListener('click', () => applyPreset('extreme'));
+
+      dom.btnToggleAll.addEventListener('click', () => {
+        const anyActive = state.cpuContinuousRunning || state.gpuRunning;
+        if (anyActive) {
+          stopAllTests();
+        } else {
+          startGpuTest();
+          startCpuContinuous();
+        }
+      });
+
+      dom.btnStopAll.addEventListener('click', stopAllTests);
+      dom.btnResetStats.addEventListener('click', resetAllStatistics);
+
+      dom.cpuIntensity.addEventListener('input', updateCpuControlsLabel);
+      dom.cpuDuration.addEventListener('input', updateCpuControlsLabel);
+
+      dom.btnCpuBurst.addEventListener('click', () => {
+        executeCpuWorkload();
+      });
+
+      dom.btnCpuToggle.addEventListener('click', () => {
+        if (state.cpuContinuousRunning) {
+          stopCpuContinuous(false);
+        } else {
+          startCpuContinuous();
+        }
+      });
+
+      dom.gpuCountSlider.addEventListener('input', (e) => {
+        setGpuObjectCount(Number(e.target.value), false);
+      });
+
+      dom.gpuPresetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = Number(btn.getAttribute('data-gpu-preset'));
+          setGpuObjectCount(val, false);
+          if (!state.gpuRunning) {
+            startGpuTest();
+          }
+        });
+      });
+
+      dom.btnGpuMax.addEventListener('click', () => {
+        setGpuObjectCount(25000, true);
+        startGpuTest();
+        addLagLog('Włączono tryb GPU Max / Stress (25 000+ obiektów).', 'warn');
+      });
+
+      dom.btnGpuToggle.addEventListener('click', () => {
+        if (state.gpuRunning) {
+          stopGpuTest();
+        } else {
+          startGpuTest();
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        drawFpsChart();
+        if (state.gpuRunning) {
+          resizeCanvasToDisplaySize(dom.gpuStressCanvas);
+        }
+      });
+
+      // =========================================================================
+      // 8. GŁÓWNA PĘTLA ANIMACJI (REQUESTANIMATIONFRAME)
+      // =========================================================================
+      function mainRafLoop(now) {
+        const deltaMs = now - state.lastRafTime;
+        state.lastRafTime = now;
+
+        // Automatyczna detekcja zacięcia klatki (gdy przerwa między klatkami > 120ms)
+        if (deltaMs > 120 && state.countFps > 0) {
+          recordLagMeasurement(deltaMs, 'Spadek klatki (Frame Drop)');
+        }
+
+        state.fpsAccumTime += deltaMs;
+        state.fpsAccumFrames += 1;
+
+        // Aktualizacja licznika FPS co ok. 250 ms dla czytelności i stabilności
+        if (state.fpsAccumTime >= 250) {
+          const avgFrameTime = state.fpsAccumTime / state.fpsAccumFrames;
+          const fps = Math.min(360, (state.fpsAccumFrames * 1000) / state.fpsAccumTime);
+          updateFpsMetrics(fps, avgFrameTime);
+          drawFpsChart();
+
+          state.fpsAccumTime = 0;
+          state.fpsAccumFrames = 0;
+        }
+
+        // Renderowanie klatki GPU jeśli aktywne
+        renderGpuFrame();
+
+        requestAnimationFrame(mainRafLoop);
+      }
+
+      // Inicjalizacja początkowa
+      updateCpuControlsLabel();
+      syncParticlesCount();
+      drawFpsChart();
+      requestAnimationFrame((now) => {
+        state.lastRafTime = now;
+        requestAnimationFrame(mainRafLoop);
+      });
+    })();
+  </script>
+</body>
+</html>
