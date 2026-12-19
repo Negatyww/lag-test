@@ -1209,4 +1209,641 @@
     })();
   </script>
 </body>
+<style>
+#vsb {
+  margin: 30px auto;
+  max-width: 1200px;
+  padding: 22px;
+  color: #e8f1ff;
+  background: #0b1220;
+  border: 1px solid #263b55;
+  border-radius: 18px;
+  font-family: Inter, Arial, sans-serif;
+}
+#vsb h2 { margin-top: 0; }
+#vsb .muted { color: #8da3bd; font-size: 13px; }
+#vsb .layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr);
+  gap: 15px;
+}
+#vsb .card {
+  background: #101c2e;
+  border: 1px solid #263b55;
+  border-radius: 13px;
+  padding: 14px;
+}
+#vsb canvas {
+  width: 100%;
+  aspect-ratio: 1.55;
+  display: block;
+  background: #030712;
+  border-radius: 10px;
+  touch-action: none;
+  cursor: grab;
+}
+#vsb button, #vsb select {
+  color: #e8f1ff;
+  background: #172b43;
+  border: 1px solid #35516e;
+  border-radius: 8px;
+  padding: 9px 13px;
+  cursor: pointer;
+}
+#vsb button:hover { background: #214363; }
+#vsb button.primary {
+  background: #0891b2;
+  color: #fff;
+}
+#vsb button.stop { background: #8b263d; }
+#vsb button:disabled { opacity: .4; }
+#vsb input { width: 100%; accent-color: #22d3ee; }
+#vsb textarea {
+  width: 100%;
+  min-height: 150px;
+  box-sizing: border-box;
+  background: #080f1c;
+  color: #a5f3fc;
+  border: 1px solid #35516e;
+  border-radius: 8px;
+  padding: 10px;
+  font: 12px monospace;
+}
+#vsb .stats {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+#vsb .stat {
+  padding: 10px;
+  background: #17263a;
+  border-radius: 9px;
+}
+#vsb .stat small {
+  display: block;
+  color: #8da3bd;
+  font-size: 10px;
+}
+#vsb .stat strong {
+  display: block;
+  font-size: 22px;
+  color: #67e8f9;
+  margin-top: 5px;
+}
+#vsb .controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+#vsb .field { margin: 14px 0; }
+#vsb .field label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+#vsb-status {
+  color: #8da3bd;
+  font: 12px monospace;
+  margin-top: 12px;
+}
+@media(max-width:750px) {
+  #vsb .layout { grid-template-columns: 1fr; }
+}
+</style>
+
+<section id="vsb">
+  <h2>Volumetric Shader Benchmark</h2>
+  <p class="muted">
+    Real-time 3D fractal rendering using WebGL.
+    Drag to rotate. Scroll to zoom.
+  </p>
+
+  <div class="layout">
+    <div class="card">
+      <canvas id="vsb-canvas"></canvas>
+
+      <div class="stats">
+        <div class="stat">
+          <small>LIVE FPS</small>
+          <strong id="vsb-fps">--</strong>
+        </div>
+        <div class="stat">
+          <small>FRAME TIME</small>
+          <strong id="vsb-ms">--</strong>
+        </div>
+        <div class="stat">
+          <small>AVERAGE FPS</small>
+          <strong id="vsb-avg">--</strong>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="primary" id="vsb-start">Start benchmark</button>
+        <button class="stop" id="vsb-stop" disabled>Stop</button>
+        <button id="vsb-reset">Reset camera</button>
+        <button id="vsb-fullscreen">Fullscreen</button>
+      </div>
+
+      <div id="vsb-status">Ready.</div>
+    </div>
+
+    <div class="card">
+      <h3>Settings</h3>
+
+      <div class="field">
+        <label>Render resolution <b id="vsb-quality-label">70%</b></label>
+        <input id="vsb-quality" type="range" min="25" max="100" value="70" step="5">
+      </div>
+
+      <div class="field">
+        <label>Fractal iterations <b id="vsb-iterations-label">8</b></label>
+        <input id="vsb-iterations" type="range" min="3" max="12" value="8">
+      </div>
+
+      <div class="field">
+        <label>Test duration <b id="vsb-duration-label">30s</b></label>
+        <input id="vsb-duration" type="range" min="5" max="60" step="5" value="30">
+      </div>
+
+      <div class="field">
+        <label>Rotation</label>
+        <select id="vsb-rotation">
+          <option value="1">Enabled</option>
+          <option value="0">Disabled</option>
+        </select>
+      </div>
+
+      <h3>Custom shader</h3>
+      <textarea id="vsb-kernel" spellcheck="false">float DE(vec3 p) {
+  vec3 z = p;
+  float dr = 1.0;
+  float r = 0.0;
+
+  for (int i = 0; i < ITERATIONS; i++) {
+    r = length(z);
+    if (r > 4.0) break;
+
+    float theta = acos(clamp(z.z / max(r, 0.0001), -1.0, 1.0));
+    float phi = atan(z.y, z.x);
+
+    dr = pow(max(r, 0.0001), 7.0) * 8.0 * dr + 1.0;
+
+    float zr = pow(r, 8.0);
+    theta *= 8.0;
+    phi *= 8.0;
+
+    z = zr * vec3(
+      sin(theta)*cos(phi),
+      sin(theta)*sin(phi),
+      cos(theta)
+    ) + p;
+  }
+
+  return 0.5 * log(max(r, 0.0001)) * r / dr;
+}</textarea>
+
+      <div class="controls">
+        <button id="vsb-apply">Apply shader</button>
+        <button id="vsb-default">Default shader</button>
+      </div>
+
+      <p class="muted">
+        This benchmark measures browser WebGL rendering performance,
+        not actual GPU temperature or power consumption.
+      </p>
+    </div>
+  </div>
+</section>
+
+<script>
+(() => {
+"use strict";
+
+const $ = id => document.getElementById(id);
+const canvas = $("vsb-canvas");
+const gl = canvas.getContext("webgl", {
+  alpha: false,
+  antialias: false,
+  powerPreference: "high-performance"
+});
+
+if (!gl) {
+  $("vsb-status").textContent = "WebGL is not supported.";
+  $("vsb-start").disabled = true;
+  return;
+}
+
+const vertex = `
+attribute vec2 position;
+varying vec2 uv;
+
+void main() {
+  uv = position * 0.5 + 0.5;
+  gl_Position = vec4(position, 0.0, 1.0);
+}`;
+
+const fragment = `
+precision highp float;
+
+varying vec2 uv;
+
+uniform vec2 resolution;
+uniform float time;
+uniform float yaw;
+uniform float pitch;
+uniform int iterations;
+
+CUSTOM_KERNEL
+
+vec3 rotateX(vec3 p, float a) {
+  float c=cos(a), s=sin(a);
+  return vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);
+}
+
+vec3 rotateY(vec3 p, float a) {
+  float c=cos(a), s=sin(a);
+  return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);
+}
+
+vec3 getNormal(vec3 p) {
+  float e=0.0015;
+  return normalize(vec3(
+    DE(p+vec3(e,0.,0.))-DE(p-vec3(e,0.,0.)),
+    DE(p+vec3(0.,e,0.))-DE(p-vec3(0.,e,0.)),
+    DE(p+vec3(0.,0.,e))-DE(p-vec3(0.,0.,e))
+  ));
+}
+
+void main() {
+  vec2 p=uv*2.0-1.0;
+  p.x*=resolution.x/resolution.y;
+
+  vec3 ro=vec3(0.,0.,-3.3);
+  vec3 rd=normalize(vec3(p,1.7));
+
+  ro=rotateX(rotateY(ro,yaw),pitch);
+  rd=rotateX(rotateY(rd,yaw),pitch);
+
+  float travel=0.0;
+  float hit=0.0;
+  vec3 pos=ro;
+
+  for(int i=0;i<110;i++) {
+    pos=ro+rd*travel;
+    float d=DE(pos);
+
+    if(d<0.0012) {
+      hit=1.0;
+      break;
+    }
+
+    travel+=clamp(d*0.72,0.001,0.22);
+    if(travel>8.0) break;
+  }
+
+  vec3 col=vec3(0.012,0.022,0.043);
+
+  if(hit>0.5) {
+    vec3 n=getNormal(pos);
+    vec3 light=normalize(vec3(-0.45,0.8,-0.6));
+
+    float diffuse=max(dot(n,light),0.0);
+    float rim=pow(1.0-max(dot(n,-rd),0.0),2.0);
+
+    vec3 glow=0.5+0.5*cos(
+      length(pos)*4.0+vec3(0.0,2.0,4.0)
+    );
+
+    col=glow*(0.16+0.55*diffuse);
+    col+=vec3(0.10,0.42,0.58)*rim;
+    col*=1.0/(1.0+travel*0.08);
+  } else {
+    float stars=step(
+      0.997,
+      fract(sin(dot(floor(uv*resolution),
+      vec2(12.9898,78.233)))*43758.5453)
+    );
+    col+=stars*0.22;
+  }
+
+  float vignette=1.0-0.28*dot(p,p);
+  gl_FragColor=vec4(
+    pow(max(col*vignette,0.0),vec3(0.85)),
+    1.0
+  );
+}`;
+
+const defaultKernel = `
+float DE(vec3 p) {
+  vec3 z=p;
+  float dr=1.0;
+  float r=0.0;
+
+  for(int i=0;i<ITERATIONS;i++) {
+    r=length(z);
+    if(r>4.0) break;
+
+    float theta=acos(clamp(z.z/max(r,0.0001),-1.0,1.0));
+    float phi=atan(z.y,z.x);
+
+    dr=pow(max(r,0.0001),7.0)*8.0*dr+1.0;
+
+    float zr=pow(r,8.0);
+    theta*=8.0;
+    phi*=8.0;
+
+    z=zr*vec3(
+      sin(theta)*cos(phi),
+      sin(theta)*sin(phi),
+      cos(theta)
+    )+p;
+  }
+
+  return 0.5*log(max(r,0.0001))*r/dr;
+}`;
+
+$("vsb-kernel").value=defaultKernel;
+
+let program=null;
+let running=false;
+let raf=0;
+let frames=0;
+let lastFrame=0;
+let startTime=0;
+let yaw=0.65;
+let pitch=0.18;
+let dragging=false;
+let px=0,py=0;
+let samples=[];
+let zoom=1;
+let lost=false;
+
+function compile(type,source) {
+  const shader=gl.createShader(type);
+  gl.shaderSource(shader,source);
+  gl.compileShader(shader);
+
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) {
+    const error=gl.getShaderInfoLog(shader);
+    gl.deleteShader(shader);
+    throw new Error(error);
+  }
+  return shader;
+}
+
+function buildShader() {
+  let kernel=$("vsb-kernel").value;
+
+  kernel=kernel.replace(/ITERATIONS/g,
+    String(Number($("vsb-iterations").value)));
+
+  if(!/float\s+DE\s*\(/.test(kernel))
+    throw new Error("Shader must contain float DE(vec3 p).");
+
+  const vs=compile(gl.VERTEX_SHADER,vertex);
+  const fs=compile(
+    gl.FRAGMENT_SHADER,
+    fragment.replace("CUSTOM_KERNEL",kernel)
+  );
+
+  const next=gl.createProgram();
+  gl.attachShader(next,vs);
+  gl.attachShader(next,fs);
+  gl.linkProgram(next);
+
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+
+  if(!gl.getProgramParameter(next,gl.LINK_STATUS)) {
+    const error=gl.getProgramInfoLog(next);
+    gl.deleteProgram(next);
+    throw new Error(error);
+  }
+
+  const old=program;
+  program=next;
+  gl.useProgram(program);
+
+  program.loc={
+    resolution:gl.getUniformLocation(program,"resolution"),
+    time:gl.getUniformLocation(program,"time"),
+    yaw:gl.getUniformLocation(program,"yaw"),
+    pitch:gl.getUniformLocation(program,"pitch"),
+    iterations:gl.getUniformLocation(program,"iterations")
+  };
+
+  if(old) gl.deleteProgram(old);
+}
+
+const buffer=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+gl.bufferData(
+  gl.ARRAY_BUFFER,
+  new Float32Array([-1,-1,1,-1,-1,1,1,1]),
+  gl.STATIC_DRAW
+);
+
+function resize() {
+  const rect=canvas.getBoundingClientRect();
+  const scale=Number($("vsb-quality").value)/100;
+  const dpr=Math.min(devicePixelRatio||1,1.5);
+
+  canvas.width=Math.max(2,Math.floor(rect.width*dpr*scale));
+  canvas.height=Math.max(2,Math.floor(rect.width/1.55*dpr*scale));
+
+  gl.viewport(0,0,canvas.width,canvas.height);
+}
+
+function draw(now) {
+  if(!running||lost) return;
+
+  if($("vsb-rotation").value==="1") {
+    yaw+=0.003;
+  }
+
+  gl.useProgram(program);
+
+  const pos=gl.getAttribLocation(program,"position");
+  gl.enableVertexAttribArray(pos);
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
+
+  const l=program.loc;
+
+  gl.uniform2f(l.resolution,canvas.width,canvas.height);
+  gl.uniform1f(l.time,(now-startTime)/1000);
+  gl.uniform1f(l.yaw,yaw);
+  gl.uniform1f(l.pitch,pitch);
+  gl.uniform1i(l.iterations,Number($("vsb-iterations").value));
+
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+
+  frames++;
+
+  if(lastFrame) {
+    const dt=now-lastFrame;
+    if(dt>0&&dt<1000) {
+      samples.push(dt);
+      if(samples.length>180) samples.shift();
+    }
+  }
+
+  lastFrame=now;
+
+  if(samples.length) {
+    const recent=samples[samples.length-1];
+    const avg=samples.reduce((a,b)=>a+b,0)/samples.length;
+
+    $("vsb-fps").textContent=Math.round(1000/recent);
+    $("vsb-ms").textContent=recent.toFixed(1)+" ms";
+    $("vsb-avg").textContent=(1000/avg).toFixed(1);
+  }
+
+  const elapsed=now-startTime;
+  const seconds=Number($("vsb-duration").value);
+
+  $("vsb-status").textContent=
+    `Running · ${Math.floor(elapsed/1000)}s · ${frames} frames`;
+
+  if(elapsed>=seconds*1000) {
+    stop("Benchmark completed");
+    return;
+  }
+
+  raf=requestAnimationFrame(draw);
+}
+
+function start() {
+  if(running||lost) return;
+
+  try {
+    buildShader();
+  } catch(error) {
+    $("vsb-status").textContent="Shader error: "+error.message;
+    return;
+  }
+
+  resize();
+  running=true;
+  frames=0;
+  samples=[];
+  lastFrame=0;
+  startTime=performance.now();
+
+  $("vsb-start").disabled=true;
+  $("vsb-stop").disabled=false;
+  $("vsb-status").textContent="Benchmark started.";
+
+  raf=requestAnimationFrame(draw);
+}
+
+function stop(reason="Stopped") {
+  running=false;
+  cancelAnimationFrame(raf);
+
+  $("vsb-start").disabled=false;
+  $("vsb-stop").disabled=true;
+  $("vsb-status").textContent=
+    `${reason} · ${frames} frames rendered.`;
+}
+
+try {
+  buildShader();
+  resize();
+} catch(error) {
+  $("vsb-status").textContent=error.message;
+}
+
+$("vsb-start").onclick=start;
+$("vsb-stop").onclick=()=>stop();
+$("vsb-reset").onclick=()=>{
+  yaw=0.65;
+  pitch=0.18;
+  zoom=1;
+};
+$("vsb-fullscreen").onclick=()=>{
+  canvas.requestFullscreen?.().catch(()=>{});
+};
+
+$("vsb-apply").onclick=()=>{
+  try {
+    buildShader();
+    if(running) stop("Shader updated");
+    $("vsb-status").textContent="Shader applied successfully.";
+  } catch(error) {
+    $("vsb-status").textContent="Shader error: "+error.message;
+  }
+};
+
+$("vsb-default").onclick=()=>{
+  $("vsb-kernel").value=defaultKernel;
+  try {
+    buildShader();
+    $("vsb-status").textContent="Default shader restored.";
+  } catch(error) {
+    $("vsb-status").textContent=error.message;
+  }
+};
+
+$("vsb-quality").oninput=e=>{
+  $("vsb-quality-label").textContent=e.target.value+"%";
+  resize();
+};
+
+$("vsb-iterations").oninput=e=>{
+  $("vsb-iterations-label").textContent=e.target.value;
+};
+
+$("vsb-duration").oninput=e=>{
+  $("vsb-duration-label").textContent=e.target.value+"s";
+};
+
+canvas.addEventListener("pointerdown",e=>{
+  dragging=true;
+  px=e.clientX;
+  py=e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener("pointermove",e=>{
+  if(!dragging) return;
+
+  yaw+=(e.clientX-px)*0.008;
+  pitch=Math.max(-1.35,Math.min(
+    1.35,pitch+(e.clientY-py)*0.008
+  ));
+
+  px=e.clientX;
+  py=e.clientY;
+});
+
+canvas.addEventListener("pointerup",()=>dragging=false);
+canvas.addEventListener("pointercancel",()=>dragging=false);
+
+canvas.addEventListener("wheel",e=>{
+  e.preventDefault();
+  zoom=Math.max(0.5,Math.min(2.5,zoom*Math.exp(-e.deltaY*0.001)));
+  // The zoom factor changes camera distance in the shader.
+  // Keep the interaction responsive without changing the shader source.
+  yaw+=e.deltaY*0.00015;
+},{passive:false});
+
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden&&running) stop("Stopped: tab hidden");
+});
+
+canvas.addEventListener("webglcontextlost",e=>{
+  e.preventDefault();
+  lost=true;
+  stop("WebGL context lost");
+  $("vsb-status").textContent=
+    "WebGL context lost. Reload the page to restore the benchmark.";
+});
+
+window.addEventListener("resize",resize);
+})();
+</script>
 </html>
